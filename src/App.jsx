@@ -78,18 +78,26 @@ function App() {
   useEffect(() => {
     if (!classes.length || !import.meta.env.VITE_FIREBASE_API_KEY) return;
 
-    // --- 1. 오후 1시 원상복귀 리셋 및 매일 날짜 변경 대응 로직 ---
+    // --- 1. 오후 1시 원상복귀 리셋 + 주(week) 변경 감지 ---
+    // weekKey: 주의 월요일 날짜 문자열로 어느 주인지 고정 추적
+    const dayOfWeek = currentTime.getDay(); // 0=일, 1=월 ...
+    const daysToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const monday = new Date(currentTime);
+    monday.setDate(currentTime.getDate() + daysToMonday);
+    const weekKey = format(monday, 'yyyy-MM-dd');
+
     const todayStr = format(currentTime, 'yyyy-MM-dd');
     const isPast1PM = currentTime.getHours() >= 13;
-    const desiredStatus = todayStr + (isPast1PM ? '_after1pm' : '_morning');
+    // 리셋 기준: 날짜+시간대+주 묶어 관리
+    const desiredStatus = `week_${weekKey}__${todayStr}${isPast1PM ? '_after1pm' : '_morning'}`;
     
     if (reset_status && reset_status !== desiredStatus) {
-      // 지정 조건에 한해 데이터 완전 초기화 (모든 창에 즉각 반영)
+      // 주가 바뀌었거나 1PM이 지났을 때 전체 초기화
       set(ref(db, '/'), {
         classes: getInitialClassesForDate(currentTime),
         reset_status: desiredStatus
       });
-      return; // 리셋 중에는 아래 자동전환 연산 생략
+      return;
     }
 
     // --- 2. 자동식사 전환 ---
@@ -274,7 +282,8 @@ function App() {
               </div>
               
               <div className="card-actions mt-4 text-center">
-                {!cls.is_started && (
+                {/* 줄서기 시작: 줄 안 선 경우만 활성, 선 후에는 '식사 시작'으로 전환 */}
+                {!cls.is_started ? (
                   <button 
                     disabled={!hasPerm} 
                     onClick={() => handleStart(cls.class_id)} 
@@ -282,9 +291,7 @@ function App() {
                   >
                     <UserCheck size={18} /> 줄서기 시작
                   </button>
-                )}
-                
-                {cls.is_started && (
+                ) : (
                   <button 
                     disabled={!hasPerm} 
                     onClick={() => handleEating(cls.class_id)} 
@@ -294,25 +301,23 @@ function App() {
                   </button>
                 )}
 
-                {isMaster && cls.is_started && !cls.is_called && (
-                  <button 
-                    onClick={() => handleCall(cls.class_id)} 
-                    className="btn btn-warning action-row-full"
-                  >
-                    <Bell size={18} /> 호출하기 (알림 전송)
-                  </button>
-                )}
+                {/* 호출하기: 급식실 역할이면 항상 표시, 이미 호출된 경우 비활성 */}
+                <button 
+                  disabled={!isMaster || cls.is_called}
+                  onClick={() => handleCall(cls.class_id)} 
+                  className="btn btn-warning action-row-full"
+                >
+                  <Bell size={18} /> {cls.is_called ? '호출 완료' : '호출하기'}
+                </button>
 
-                {/* 마지막 순서인 반은 미룰 곳이 없으므로 비활성 */}
-                {!cls.is_called && (
-                  <button 
-                    disabled={!hasPerm || sortedActiveClasses[sortedActiveClasses.length-1].class_id === cls.class_id} 
-                    onClick={() => handleDelay(cls.class_id)} 
-                    className="btn action-row-full"
-                  >
-                    <ArrowRight size={18} /> 순서 1칸 미루기
-                  </button>
-                )}
+                {/* 순서 미루기: 마지막 반이거나 권한 없으면 비활성 */}
+                <button 
+                  disabled={!hasPerm || cls.is_called || sortedActiveClasses[sortedActiveClasses.length-1].class_id === cls.class_id} 
+                  onClick={() => handleDelay(cls.class_id)} 
+                  className="btn action-row-full"
+                >
+                  <ArrowRight size={18} /> 순서 1칸 미루기
+                </button>
               </div>
               
               {role === cls.class_id && cls.is_called && (
