@@ -152,6 +152,12 @@ function App() {
     } catch(e) {}
   };
 
+  const handleRestore = (class_id) => {
+    if (window.confirm(`${class_id}반을 식사 완료 상태에서 복구하시겠습니까?\n(잘못 눌렀을 때만 사용하세요)`)) {
+      updateClassInFirebase(class_id, { is_eating: false });
+    }
+  };
+
   const handleDelay = (class_id) => {
     // 버그 수정: 식사 중인 제외 후 액티브 명단 안에서 정확하게 뒷 반과 시간 스왑
     const idx = sortedActiveClasses.findIndex(c => c.class_id === class_id);
@@ -235,6 +241,31 @@ function App() {
         </div>
       </header>
 
+      {/* 완료된/식사 중인 반 리스트 컴팩트 모드 */}
+      {eatenClasses.length > 0 && (
+        <div style={{ marginBottom: '1rem', paddingBottom: '1rem', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+          <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <CheckCircle2 size={16} /> 식사 시작 (화면 숨김 처리됨)
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {eatenClasses.map(cls => (
+              <span key={cls.class_id} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: 'rgba(255,255,255,0.03)', padding: '0.3rem 0.6rem', borderRadius: '4px', fontSize: '0.85rem', color: '#64748b' }}>
+                {cls.class_id}반
+                {isMaster && (
+                  <button
+                    onClick={() => handleRestore(cls.class_id)}
+                    title={`${cls.class_id}반 복구`}
+                    style={{ background: 'none', border: '1px solid rgba(100,116,139,0.5)', borderRadius: '3px', color: '#94a3b8', cursor: 'pointer', padding: '0 0.3rem', fontSize: '0.75rem', lineHeight: '1.4' }}
+                  >
+                    복구
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       <main className="dashboard-grid">
         {/* 식사 전 대기 또는 이동 중인 반들만 우선 출력 */}
         {sortedActiveClasses.map(cls => {
@@ -297,7 +328,7 @@ function App() {
                     onClick={() => handleEating(cls.class_id)} 
                     className="btn btn-secondary action-row-full"
                   >
-                    <Utensils size={18} /> 식사 시작 (도착 확인)
+                    <Utensils size={18} /> 식사 시작 (착석 완료)
                   </button>
                 )}
 
@@ -330,23 +361,8 @@ function App() {
           );
         })}
       </main>
-
-      {/* 완료된/식사 중인 반 리스트 컴팩트 모드 */}
-      {eatenClasses.length > 0 && (
-        <div style={{ marginTop: '2rem', paddingTop: '1.5rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-          <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <CheckCircle2 size={16} /> 식사 시작 (화면 숨김 처리됨)
-          </div>
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            {eatenClasses.map(cls => (
-              <span key={cls.class_id} style={{ background: 'rgba(255,255,255,0.03)', padding: '0.4rem 0.8rem', borderRadius: '4px', fontSize: '0.85rem', color: '#64748b' }}>
-                {cls.class_id}반
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
     </>
+
   );
 }
 
